@@ -16,7 +16,7 @@ Action **aiconnai--agentshield/v0.9.3** was hardened automatically. 21 finding(s
 
 ### script-injection (severity: high)
 
-Rule (a): the 'Determine version' step puts ${{ inputs.version }} straight into the run script, at line 70 ('if [ "${{ inputs.version }}" = "latest" ]') and line 81 ('VERSION="${{ inputs.version }}"'). Pass the value through an env: variable and quote it when the script uses it.
+Rule (a): the 'Determine version' step puts ${{ inputs.version }} straight into the run script: `if [ "${{ inputs.version }}" = "latest" ]` and `VERSION="${{ inputs.version }}"`. A caller-supplied version string can break out of the quotes and run arbitrary commands.
 
 Locations:
 
@@ -25,7 +25,7 @@ Locations:
 
 ### script-injection (severity: high)
 
-Rule (a): the 'Determine platform' step puts ${{ runner.os }} and ${{ runner.arch }} straight into the run script: 'case "${{ runner.os }}-${{ runner.arch }}" in' at line 100 and the error echo at line 106. Use "$RUNNER_OS" and "$RUNNER_ARCH" instead.
+Rule (a): the 'Determine platform' step puts ${{ runner.os }} and ${{ runner.arch }} straight into the run script: `case "${{ runner.os }}-${{ runner.arch }}" in`. Use $RUNNER_OS and $RUNNER_ARCH instead.
 
 Locations:
 
@@ -34,19 +34,17 @@ Locations:
 
 ### script-injection (severity: high)
 
-Rule (a): the 'Download AgentShield' step puts expressions straight into the run script: 'VERSION="${{ steps.version.outputs.version }}"', 'TARGET="${{ steps.platform.outputs.target }}"', and unquoted ${{ runner.temp }} in the unzip, mkdir, tar, chmod and echo lines. Rule (b): the step also uses ${{ runner.temp }} unquoted in shell commands.
+Rule (a): the 'Download AgentShield' step puts expressions straight into the run script: `VERSION="${{ steps.version.outputs.version }}"`, `TARGET="${{ steps.platform.outputs.target }}"`, and ${{ runner.temp }}, which is unquoted in unzip, mkdir, tar and chmod.
 
 Locations:
 
 - `action.yml:114`
 - `action.yml:115`
 - `action.yml:121`
-- `action.yml:125`
-- `action.yml:130`
 
 ### script-injection (severity: high)
 
-Rule (a): the 'Use provided AgentShield' step puts an expression straight into the run script: 'AGENTSHIELD_DEST="${{ runner.temp }}/agentshield/agentshield"'. Use "$RUNNER_TEMP" instead.
+Rule (a): the 'Use provided AgentShield' step puts ${{ runner.temp }} straight into the run script: `AGENTSHIELD_DEST="${{ runner.temp }}/agentshield/agentshield"`.
 
 Locations:
 
@@ -54,20 +52,17 @@ Locations:
 
 ### script-injection (severity: high)
 
-Rule (a): the 'Run scan' step puts several inputs straight into the run script: 'ARGS="scan ${{ inputs.path }}"', '--fail-on ${{ inputs.fail-on }}', '${{ inputs.format }}', '${{ inputs.config }}', '${{ inputs.baseline }}', '${{ inputs.ignore-tests }}' and '${{ runner.temp }}'. Rule (b): it then runs 'agentshield $ARGS' with $ARGS unquoted, and $ARGS is built from those inputs. This is a plain command, not an array assignment, so the exemption does not apply.
+Rule (a): the 'Run scan' step puts many inputs straight into the run script, e.g. `ARGS="scan ${{ inputs.path }}"`, `ARGS="$ARGS --fail-on ${{ inputs.fail-on }}"`, `ARGS="$ARGS --format ${{ inputs.format }}"`, `ARGS="$ARGS --config ${{ inputs.config }}"`, `ARGS="$ARGS --baseline ${{ inputs.baseline }}"`, `if [ "${{ inputs.ignore-tests }}" = "true" ]`, and ${{ runner.temp }}. Rule (b): `agentshield $ARGS` expands an unquoted string that holds workflow-controlled input values. This is a plain string, not an array assignment, so the exemption does not apply.
 
 Locations:
 
-- `action.yml:154`
 - `action.yml:155`
 - `action.yml:156`
-- `action.yml:167`
-- `action.yml:171`
 - `action.yml:179`
 
 ### script-injection (severity: high)
 
-Rule (a): the 'Check result' step puts expressions straight into the run script: "echo \"::error::AgentShield found findings above the '${{ inputs.fail-on }}' threshold\"", plus '${{ steps.scan.outputs.no_adapter }}' and '${{ inputs.strict }}' in the test conditions.
+Rule (a): the 'Check result' step puts expressions straight into the run script: `echo "::error::AgentShield found findings above the '${{ inputs.fail-on }}' threshold"`, `${{ steps.scan.outputs.no_adapter }}` and `${{ inputs.strict }}`.
 
 Locations:
 
@@ -75,7 +70,7 @@ Locations:
 
 ### github-env-injection (severity: high)
 
-The 'Determine version' step writes VERSION to $GITHUB_OUTPUT ('echo "version=$VERSION" >> $GITHUB_OUTPUT'). VERSION comes from inputs.version or from the GitHub API response. There is no printf '%s' | tr -d '\n\r' step before the write, so a value containing a newline can add extra outputs.
+The 'Determine version' step writes VERSION, which comes from inputs.version, to $GITHUB_OUTPUT with `echo "version=$VERSION" >> $GITHUB_OUTPUT`. There is no `printf '%s' ... | tr -d '\n\r'` step first, so a newline in the input can inject extra outputs.
 
 Locations:
 
@@ -83,7 +78,7 @@ Locations:
 
 ### unpinned-uses (severity: high)
 
-action.yml references an action by tag instead of a full commit SHA: 'uses: github/codeql-action/upload-sarif@v4'.
+A composite step uses a tag instead of a full commit SHA: `uses: github/codeql-action/upload-sarif@v4`.
 
 Locations:
 
@@ -197,9 +192,9 @@ Locations:
 
 ### Iteration 1
 
-**Fixes applied:** script-injection, static-inline-injection, github-env-injection, unpinned-uses
+**Fixes applied:** script-injection, github-env-injection, unpinned-uses, static-inline-injection
 
 **Notes:**
 
-I moved every ${{ }} expression in the run: scripts of action.yml into step env: blocks: the version, path, fail-on, format, config, baseline, ignore-tests and strict inputs, plus the step outputs. The scripts now use the runner's own $RUNNER_OS, $RUNNER_ARCH and $RUNNER_TEMP variables, double-quoted, instead of the runner.* expressions. The scan command is now built as a bash array and run as "${ARGS[@]}", with each value quoted. The SARIF finding count now passes the file path to python3 as an argument instead of pasting it into the Python code. Newlines are stripped from VERSION before it is written to GITHUB_OUTPUT. I pinned github/codeql-action/upload-sarif to 1bd86f2fdb4b86187fa4059f16f31a3202acc9ea (v4). Nothing was run to test these changes. One behaviour change: upstream split the scan arguments on whitespace, so a path, config or baseline value containing spaces now reaches agentshield as one argument instead of several.
+I moved every ${{ }} expression in the run: blocks into step env: entries and replaced runner.os/arch/temp with $RUNNER_OS, $RUNNER_ARCH and $RUNNER_TEMP, quoted wherever they're used. The Run scan step now builds its command as a bash array with each input value quoted, instead of expanding the unquoted $ARGS string. Before the version is written to GITHUB_OUTPUT, newlines are stripped from it. I pinned github/codeql-action/upload-sarif@v4 to 915412ff23e8b7659517e607487dbeae018f2934. No ${{ }} expressions remain inside any run: script. I didn't run the action after these changes.
 
