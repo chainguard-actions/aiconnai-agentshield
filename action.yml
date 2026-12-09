@@ -177,7 +177,7 @@ runs:
 
     - name: Upload SARIF to GitHub Code Scanning
       if: inputs.upload-sarif == 'true' && inputs.format == 'sarif' && steps.scan.outputs.sarif-file != ''
-      uses: chainguard-actions/github-codeql-action/upload-sarif@2c85b7fad9eaa6c2366e4d59898b7c625e3e28c0 # v3
+      uses: chainguard-actions/github-codeql-action/upload-sarif@f11ee6f63608d4ac01afa3690a5ded3eb6687e54 # v3
       with:
         sarif_file: ${{ steps.scan.outputs.sarif-file }}
         category: agentshield
