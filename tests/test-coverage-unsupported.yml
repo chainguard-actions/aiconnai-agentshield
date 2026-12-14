@@ -1,0 +1,32 @@
+name: Test require-complete-coverage with old binary fails
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Install fake agentshield (legacy help)
+        run: |
+          mkdir -p "$RUNNER_TEMP/fake-bin"
+          cp tests/fixtures/fake-agentshield.sh "$RUNNER_TEMP/fake-bin/agentshield"
+          chmod +x "$RUNNER_TEMP/fake-bin/agentshield"
+          echo legacy-nocoverage > /tmp/fake-agentshield-mode
+          rm -f /tmp/fake-agentshield-args
+      - id: action
+        uses: .
+        continue-on-error: true
+        with:
+          binary-path: ${{ runner.temp }}/fake-bin/agentshield
+          require-complete-coverage: 'true'
+          upload-sarif: 'false'
+      - name: Assert failure before scanning
+        env:
+          STEP_OUTCOME: ${{ steps.action.outcome }}
+        run: |
+          echo "step=$STEP_OUTCOME"
+          [ "$STEP_OUTCOME" = "failure" ] || { echo "FAIL: expected failure"; exit 1; }
+          if [ -f /tmp/fake-agentshield-args ]; then
+            echo "FAIL: scanner should not have been run"; cat /tmp/fake-agentshield-args; exit 1
+          fi
+          echo "PASS"

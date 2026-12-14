@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Release Notes: AgentShield</title>
+  <meta name="description" content="Release notes and version history for AgentShield security scanner.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site.css">
+  <style>
+    .rel-hero { padding: 60px 0 40px; text-align: center; }
+    .rel-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 32px; margin-bottom: 30px; }
+    .rel-card h2 { font-size: 1.6rem; margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
+    .rel-card ul { margin-left: 20px; color: var(--text-secondary); margin-bottom: 16px; }
+    .rel-card li { margin-bottom: 8px; }
+  </style>
+  <!-- Meta Pixel Code (Pixel ConnectAD) -->
+  <script>
+    !function(f,b,e,v,n,t,s)
+    {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+    n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+    n.queue=[];t=b.createElement(e);t.async=!0;
+    t.src=v;s=b.getElementsByTagName(e)[0];
+    s.parentNode.insertBefore(t,s)}(window, document,'script',
+    'https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', '3053812864921317');
+    fbq('track', 'PageView');
+  </script>
+  <noscript><img height="1" width="1" style="display:none"
+    src="https://www.facebook.com/tr?id=3053812864921317&ev=PageView&noscript=1"
+  /></noscript>
+  <!-- End Meta Pixel Code -->
+</head>
+<body>
+  <div class="ambient-glow"></div>
+
+  <!-- Navigation -->
+  <header class="navbar">
+    <div class="container nav-container">
+      <a href="index.html" class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+        <span>AgentShield</span>
+        <span class="badge-version">v1.2.2 GA</span>
+      </a>
+      <nav>
+        <ul class="nav-links">
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="rules.html">Rules</a></li>
+          <li><a href="benchmarks.html">Benchmarks</a></li>
+          <li><a href="runtime-guard.html">Runtime Guard</a></li>
+          <li><a href="release-notes.html" style="color: var(--text-primary);">Releases</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a href="https://github.com/aiconnai/agentshield" class="btn btn-secondary btn-sm" target="_blank" rel="noopener">GitHub</a>
+        <a href="index.html#quickstart" class="btn btn-primary btn-sm">Get Started</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="rel-hero">
+      <h1>Release Notes & Roadmap</h1>
+      <p style="color: var(--text-secondary);">Track stable releases and major architecture milestones.</p>
+    </div>
+
+    <div class="rel-card">
+      <h2>
+        v1.2.2 — MCP response masking
+        <span class="badge-version">Latest</span>
+      </h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">Released December 12, 2026</p>
+      <ul>
+        <li>Guard masks secrets after escaped line breaks in JSON strings over stdio and SSE. SSE also supports a leading UTF-8 BOM and CR-only lines.</li>
+        <li>Use <code>redact_http_response_tools</code> to select HTTP tools by exact name. Masking is off by default for non-SSE responses.</li>
+        <li>Choose display-only tools. A follow-up call may reuse the masked result. Copilot Chat compatibility remains unverified.</li>
+      </ul>
+      <a href="https://github.com/aiconnai/agentshield/releases/tag/v1.2.2">Download binaries and SHA-256 checksums</a>
+    </div>
+
+    <div class="rel-card">
+      <h2>
+        v1.2.1 — Scan coverage and runtime safeguards
+      </h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">Released December 10, 2026</p>
+      <ul>
+        <li>Use <code>scan --require-complete-coverage</code> to reject unexpected coverage gaps in CI. Certification now requires complete coverage.</li>
+        <li>The GitHub Action checks scan status and SARIF output. VS Code Quick Fix checks the document and policy again before editing.</li>
+        <li>The MCP proxy validates the upstream before listening. Use <code>guard --strict-schema</code> to validate runtime events.</li>
+        <li>The <a href="https://pypi.org/project/aiconnai-agentshield/1.2.1/">Python package</a> includes the CLI and SDK. The shield decorator also supports async tools.</li>
+      </ul>
+      <a href="https://github.com/aiconnai/agentshield/releases/tag/v1.2.1">Download binaries and SHA-256 checksums</a>
+    </div>
+
+    <div class="rel-card">
+      <h2>
+        v1.2.0: Streamable HTTP Proxy, Guard/Egress/Action Hardening & Unified 8 MiB Coverage
+      </h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">Released December 3, 2026</p>
+      <ul>
+        <li><strong>MCP Streamable HTTP &amp; Client Matrix</strong>: Added Streamable HTTP (<code>/mcp</code>) reverse-proxying with RFC 9112 framing, <code>Origin</code>/<code>Mcp-Session-Id</code> validation, SSE redaction, JSON-RPC batch inspection, explicit <code>GuardMode</code> CLI validation (<code>exit 2</code>), and client compatibility matrix tests.</li>
+        <li><strong>Action, Egress &amp; Parser Hardening</strong>: Added additive <code>scan-outcome</code> / <code>effective-findings</code> Action outputs, bounded incremental egress HTTP head reads with guaranteed <code>403</code>/<code>502</code> <code>AuditEntry</code> logging, and Python docstring/<code>Popen</code>/bare <code>Path</code> false-positive elimination.</li>
+        <li><strong>Policy, Custom Rules &amp; Adapter Coverage</strong>: Single <code>ResolvedPolicy</code> resolution, <code>doctor</code> trust visibility, <code>0</code> production module SCCs, unified <code>8 MiB</code> <code>CoverageRecorder</code> &amp; <code>source_files</code> across all 11 adapters (plus MCP <code>FileInventory</code> pilot), and fail-closed explicit <code>--rules-dir</code> loading.</li>
+        <li><strong>Verification &amp; Architecture</strong>: <code>1074</code> all-feature Rust tests (<code>888</code> no-default-features) passing with <code>0</code> Clippy warnings, Node 24 / CodeQL v4 / isolated <code>runtime-guard</code> CI matrix, and AS-IS + hierarchical TO-BE OMG BPMN 2.0 docs.</li>
+      </ul>
+    </div>
+
+    <div class="rel-card">
+      <h2>
+        v1.1.1: Clean Supply Chain (RustSec Zero-Waiver) & Corpus Parser Precision
+      </h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">Released November 29, 2026</p>
+      <ul>
+        <li><strong>Supply Chain Advisories Resolved</strong>: Updated <code>url</code> (<code>2.5.9</code>), migrated <code>chrono</code> to <code>jiff</code> (<code>0.2.46</code>), and upgraded <code>ed25519-dalek</code> (<code>3.0.0</code>, <code>curve25519-dalek 5.1.0</code>) + <code>sha2</code> (<code>0.11.2</code>), clearing <code>RUSTSEC-2026-0592</code>, <code>RUSTSEC-2026-0543</code>, and <code>RUSTSEC-2026-0620</code> with zero exceptions.</li>
+        <li><strong>TypeScript <code>FsBindings</code> &amp; Numeric <code>fd</code> Tracking</strong>: Import-aware filesystem sink resolution plus scoped <code>: number</code> parameter tracking eliminate <code>FileHandle.writeFile</code> and descriptor <code>SHIELD-004</code> false positives while preserving aliased <code>fs</code> imports and string path checks.</li>
+        <li><strong>Ordered SSRF Guards &amp; GitPython Precision</strong>: Statement-level assertion guards (<code>assertPermittedTarget</code>, <code>ensurePermittedUrl</code>) are tracked within dominating block byte ranges without post-guard reassignment, and non-exec GitPython helpers (<code>clear_cache</code>, <code>environment</code>) are excluded from <code>SHIELD-001</code>.</li>
+        <li><strong>Verification Suite</strong>: <code>1038</code> all-feature Rust tests (<code>872</code> no-default-features) passing with zero compiler or Clippy warnings.</li>
+      </ul>
+    </div>
+
+    <div class="rel-card">
+      <h2>
+        v1.1.0: Framework Entry Points, Scheme-v2 Fingerprints, DSSE v2 & Trust Boundaries
+      </h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">Released November 2026</p>
+      <ul>
+        <li><strong>Framework Entry-Point Tracking</strong>: Tool handlers registered across Python and TypeScript agent frameworks are marked as untrusted entry points so literal-arg callers cannot suppress <code>SHIELD-001</code>; path sanitizers are scoped per function and checked for prefix containment.</li>
+        <li><strong>Hardened Source Tree Walker & Coverage</strong>: Shared walker ignores all <code>.gitignore</code>/<code>.ignore</code> files, requires directory markers before pruning tooling/venv dirs, scans up to depth <code>512</code> and <code>8 MiB</code>, and emits additive scan coverage telemetry.</li>
+        <li><strong>Target Config Trust Boundary (<code>--trust-target-config</code>)</strong>: Scanning another directory no longer implicitly loads its <code>.agentshield.toml</code> or custom <code>.agentshield/rules</code> unless explicitly trusted.</li>
+        <li><strong>Scheme-v2 Fingerprints & DSSE Attestation v2</strong>: Path-stable, collision-free finding fingerprints (<code>schema_version = 2</code> baselines) and content-bound DSSE <code>v2</code> attestations signed over the standard DSSE PAE.</li>
+        <li><strong>Runtime Guard, Proxy & Egress Hardening</strong>: Fail-closed guard config loading, full JSON-RPC batch inspection and HTTP method/body enforcement in MCP proxies, IDNA UTS #46 + IPv6-embedded IPv4 normalization in <code>wrap</code>, and multi-line Python / TypeScript <code>child_process</code> / combined shell <code>-c</code> parser accuracy.</li>
+        <li><strong>Verification Suite</strong>: <code>1032</code> unit, integration, interop, doctest, and property tests passing with zero warnings.</li>
+      </ul>
+    </div>
+
+    <div class="rel-card">
+      <h2>
+        v1.0.3: Action Exit Codes, Evasion Fixes & Egress Hardening
+      </h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">Released November 2026</p>
+      <ul>
+        <li><strong>GitHub Action Exit Codes</strong>: The Action now fails when the scanner exits with an unexpected code instead of reporting a crash as success.</li>
+        <li><strong>Detection Evasion Fixes</strong>: Quote-bounded concatenation is treated as interpolated, test-file call sites no longer sanitize production functions, and interprocedural propagation stays fast on dense call graphs without losing deep paths.</li>
+        <li><strong>Wider Source Collection</strong>: Collection and framework detection scan dot-directories, ignore <code>.ignore</code> files and read non-UTF-8 sources.</li>
+        <li><strong>Egress Policy Hardening</strong>: Operator overrides can no longer widen <code>wrap</code> allow lists; IP and domain matching are range- and case-aware. Carrier-grade NAT, <code>0.0.0.0</code> and <code>*.localhost</code> are now blocked by default.</li>
+        <li><strong>Verification Suite</strong>: <code>732</code> unit, integration, and property tests passing with zero warnings.</li>
+      </ul>
+    </div>
+
+    <div class="rel-card">
+      <h2>
+        v1.0.2: Composite Flow Wiring & Supply-Chain Hardening
+      </h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">Released October 2026</p>
+      <ul>
+        <li><strong>End-to-End Composite Flow Wiring (<code>SHIELD-020</code>)</strong>: Wired composite read-transform-exfiltrate flow detection across <code>RuleEngine::run()</code> and all framework adapters.</li>
+        <li><strong>Scan-Root Prefix Fix for <code>--ignore-tests</code></strong>: Fixed test directory filtering to evaluate paths relative to the scan root rather than parent host directories.</li>
+        <li><strong>Safe-Rust YAML Parser Migration</strong>: Migrated YAML parsing to memory-safe <code>serde-saphyr</code>, eliminating legacy unsafe C/libyaml bindings.</li>
+        <li><strong>VS Code Extension Supply-Chain Audit</strong>: Hardened extension dependencies with a 0-vulnerability lockfile.</li>
+        <li><strong>Expanded Verification Suite</strong>: <code>704</code> unit, integration, and property tests passing with zero warnings.</li>
+      </ul>
+    </div>
+
+    <div class="rel-card">
+      <h2>
+        v1.0.1: Security Detectors & Hardening
+      </h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">Released August 2026</p>
+      <ul>
+        <li><strong>New Security Detectors (37 Total Rules)</strong>: Added SHIELD-034 (Insecure Agent Checkpoints), SHIELD-035 (Unauthenticated MCP SSE Transports), SHIELD-036 (Tool Response Prompt Injection), and SHIELD-037 (Agent Memory Poisoning).</li>
+        <li><strong>Fuzzing & Property Testing</strong>: Continuous fuzz targets with <code>cargo-fuzz</code> and generative property testing via <code>proptest</code>.</li>
+        <li><strong>Benchmarking Suite</strong>: Micro-benchmarks powered by <code>criterion</code> for sub-50ms deterministic scan verification.</li>
+        <li><strong>Strict Standards Compliance</strong>: Validated SARIF 2.1.0 output schema and zero-defect security auditing.</li>
+      </ul>
+    </div>
+
+    <div class="rel-card">
+      <h2>
+        v1.0.0: General Availability (GA)
+      </h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">Released August 2026</p>
+      <ul>
+        <li><strong>Interprocedural Call-Graph Taint Engine</strong>: Cross-function and cross-method taint propagation tracking tool parameters through helper functions into execution sinks in Python and TypeScript.</li>
+        <li><strong>Declarative Custom Rules Engine</strong>: Author organization-specific rules in <code>.agentshield/rules/*.yaml</code> with regex, globs, banned dependencies, and tool matchers.</li>
+        <li><strong>Automated Remediation (<code>agentshield fix</code>)</strong>: 1-click and IDE lightbulb fixes for unsafe deserializers and unpinned dependencies.</li>
+        <li><strong>MCP Runtime Guard Reverse Proxy</strong>: Real-time stdio and HTTP/SSE reverse proxy with live JSON-RPC inspection and stream secret sanitization.</li>
+        <li><strong>VS Code Extension v1.0.0</strong>: Inline findings, lightbulb code actions, and interactive suppressions.</li>
+      </ul>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-bottom">
+      <p>&copy; 2026 AgentShield Contributors. Dual-licensed under MIT OR Apache-2.0 License. <a href="index.html" style="color: var(--color-emerald);">Back to Home</a></p>
+    </div>
+  </footer>
+</body>
+</html>
