@@ -1,0 +1,34 @@
+name: Test legacy binary (no status file) json finding count
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      FAKE_AGENTSHIELD_MODE: legacy-json
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Install fake agentshield
+        run: |
+          cp tests/fixtures/fake-agentshield.sh "$RUNNER_TEMP/fake-agentshield"
+          chmod +x "$RUNNER_TEMP/fake-agentshield"
+      - id: action
+        uses: .
+        with:
+          binary-path: ${{ runner.temp }}/fake-agentshield
+          format: json
+      - name: Assert outputs
+        env:
+          EXIT_CODE: ${{ steps.action.outputs.exit-code }}
+          OUTCOME: ${{ steps.action.outputs.scan-outcome }}
+          COUNT: ${{ steps.action.outputs.finding-count }}
+        run: |
+          echo "exit-code=$EXIT_CODE outcome=$OUTCOME count=$COUNT"
+          [ "$EXIT_CODE" = "0" ] || { echo "FAIL: exit-code"; exit 1; }
+          [ "$OUTCOME" = "passed" ] || { echo "FAIL: scan-outcome"; exit 1; }
+          [ "$COUNT" = "2" ] || { echo "FAIL: finding-count should come from JSON findings"; exit 1; }
+          cat /tmp/fake-agentshield-args.log
+          for a in --trust-target-config --status-file; do
+            if grep -qxF -- "$a" /tmp/fake-agentshield-args.log; then echo "FAIL: unsupported flag $a passed"; exit 1; fi
+          done
+          echo "PASS"

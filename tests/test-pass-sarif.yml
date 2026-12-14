@@ -1,0 +1,43 @@
+name: Test passing scan with SARIF output
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      FAKE_AGENTSHIELD_MODE: pass
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Install fake agentshield
+        run: |
+          cp tests/fixtures/fake-agentshield.sh "$RUNNER_TEMP/fake-agentshield"
+          chmod +x "$RUNNER_TEMP/fake-agentshield"
+      - id: action
+        uses: .
+        with:
+          binary-path: ${{ runner.temp }}/fake-agentshield
+          upload-sarif: 'false'
+      - name: Assert outputs
+        env:
+          EXIT_CODE: ${{ steps.action.outputs.exit-code }}
+          OUTCOME: ${{ steps.action.outputs.scan-outcome }}
+          COUNT: ${{ steps.action.outputs.finding-count }}
+          SARIF: ${{ steps.action.outputs.sarif-file }}
+        run: |
+          echo "exit-code=$EXIT_CODE outcome=$OUTCOME count=$COUNT sarif=$SARIF"
+          [ "$EXIT_CODE" = "0" ] || { echo "FAIL: exit-code"; exit 1; }
+          [ "$OUTCOME" = "passed" ] || { echo "FAIL: scan-outcome"; exit 1; }
+          [ "$COUNT" = "0" ] || { echo "FAIL: finding-count"; exit 1; }
+          [ -n "$SARIF" ] && [ -f "$SARIF" ] || { echo "FAIL: sarif-file missing"; exit 1; }
+          grep -q '"version":"2.1.0"' "$SARIF" || { echo "FAIL: sarif content"; exit 1; }
+          echo "PASS"
+      - name: Assert scanner arguments
+        run: |
+          cat /tmp/fake-agentshield-args.log
+          for a in scan --fail-on=high --format=sarif --output --trust-target-config --status-file --; do
+            grep -qxF -- "$a" /tmp/fake-agentshield-args.log || { echo "FAIL: missing arg $a"; exit 1; }
+          done
+          [ "$(tail -n1 /tmp/fake-agentshield-args.log)" = "." ] || { echo "FAIL: path should be last arg"; exit 1; }
+          if grep -qxF -- "--ignore-tests" /tmp/fake-agentshield-args.log; then echo "FAIL: unexpected --ignore-tests"; exit 1; fi
+          if grep -qxF -- "--require-complete-coverage" /tmp/fake-agentshield-args.log; then echo "FAIL: unexpected coverage flag"; exit 1; fi
+          echo "PASS"

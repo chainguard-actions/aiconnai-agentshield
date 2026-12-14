@@ -1,0 +1,363 @@
+use std::path::{Path, PathBuf};
+
+use crate::error::Result;
+use crate::rules::Finding;
+
+pub mod dependencies;
+pub mod deserializer;
+
+/// Summary of a fix applied to a single line or AST node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppliedFix {
+    pub rule_id: String,
+    pub description: String,
+    pub line_number: usize,
+}
+
+/// A patch containing original and modified file contents along with applied fixes.
+#[derive(Debug, Clone)]
+pub struct FilePatch {
+    pub file_path: PathBuf,
+    pub original_content: String,
+    pub modified_content: String,
+    pub applied_fixes: Vec<AppliedFix>,
+}
+
+impl FilePatch {
+    pub fn has_changes(&self) -> bool {
+        self.original_content != self.modified_content
+    }
+
+    /// Write modified content to disk atomically.
+    pub fn write_to_disk(&self) -> std::io::Result<()> {
+        self.write(false)
+    }
+
+    /// Write a scoped patch if its canonical target still matches the original content.
+    pub fn write_if_unchanged(&self) -> std::io::Result<()> {
+        self.write(true)
+    }
+
+    fn write(&self, require_unchanged: bool) -> std::io::Result<()> {
+        let parent = self.file_path.parent().unwrap_or_else(|| Path::new("."));
+        let mut temp_file = tempfile::NamedTempFile::new_in(parent)?;
+
+        use std::io::Write;
+        temp_file.write_all(self.modified_content.as_bytes())?;
+        temp_file.flush()?;
+
+        if let Ok(metadata) = std::fs::metadata(&self.file_path) {
+            let _ = temp_file.as_file().set_permissions(metadata.permissions());
+        }
+
+        if require_unchanged
+            && (self.file_path.canonicalize()? != self.file_path
+                || std::fs::read_to_string(&self.file_path)? != self.original_content)
+        {
+            return Err(std::io::Error::other(
+                "The selected file changed during remediation. Rescan before retrying.",
+            ));
+        }
+
+        temp_file.persist(&self.file_path).map_err(|e| e.error)?;
+        Ok(())
+    }
+
+    /// Generate a unified diff representation of the patch.
+    pub fn render_diff(&self) -> String {
+        generate_unified_diff(
+            &self.file_path,
+            &self.original_content,
+            &self.modified_content,
+        )
+    }
+}
+
+/// Core autofix orchestrator.
+#[derive(Default)]
+pub struct FixEngine;
+
+impl FixEngine {
+    pub fn new() -> Self {
+        Self
+    }
+
+    /// Generate patches for a set of findings across a project root.
+    pub fn generate_patches(
+        &self,
+        findings: &[Finding],
+        project_root: &Path,
+        filter_rules: Option<&[String]>,
+    ) -> Result<Vec<FilePatch>> {
+        let mut file_map: std::collections::HashMap<PathBuf, Vec<&Finding>> =
+            std::collections::HashMap::new();
+
+        for finding in findings {
+            if !rule_is_selected(&finding.rule_id, filter_rules.unwrap_or_default()) {
+                continue;
+            }
+
+            if let Some(ref loc) = finding.location {
+                let resolved_path = if loc.file.exists() {
+                    loc.file.clone()
+                } else if project_root.join(&loc.file).exists() {
+                    project_root.join(&loc.file)
+                } else if let Some(file_name) = loc.file.file_name() {
+                    if project_root.join(file_name).exists() {
+                        project_root.join(file_name)
+                    } else {
+                        continue;
+                    }
+                } else {
+                    continue;
+                };
+
+                let abs_path = resolved_path.canonicalize().unwrap_or(resolved_path);
+                file_map.entry(abs_path).or_default().push(finding);
+            }
+        }
+
+        Ok(file_map
+            .into_iter()
+            .filter_map(|(file, findings)| generate_file_patch(file, &findings))
+            .collect())
+    }
+
+    /// Generate a patch confined to a single canonical file path.
+    pub fn generate_file_patch(
+        &self,
+        findings: &[Finding],
+        file: &Path,
+        rules: &[String],
+    ) -> Option<FilePatch> {
+        let findings: Vec<_> = findings
+            .iter()
+            .filter(|finding| {
+                rule_is_selected(&finding.rule_id, rules) && finding_is_in_file(finding, file)
+            })
+            .collect();
+        generate_file_patch(file.to_path_buf(), &findings)
+    }
+
+    /// Generate a patch for one finding in the requested canonical file.
+    pub fn generate_finding_patch(
+        &self,
+        finding: &Finding,
+        file: &Path,
+    ) -> Result<Option<FilePatch>> {
+        if !finding_is_in_file(finding, file) {
+            return Ok(None);
+        }
+        let content = std::fs::read_to_string(file)?;
+        let fix = match finding.rule_id.as_str() {
+            "SHIELD-016" => deserializer::fix_selected(&content, file, finding),
+            "SHIELD-009" => dependencies::fix_selected(&content, file, finding),
+            _ => None,
+        };
+        Ok(fix
+            .filter(|fix| fix.content != content)
+            .map(|fix| FilePatch {
+                file_path: file.to_path_buf(),
+                original_content: content,
+                modified_content: fix.content,
+                applied_fixes: fix.fixes,
+            }))
+    }
+}
+
+pub fn finding_is_in_file(finding: &Finding, canonical_file: &Path) -> bool {
+    finding.location.as_ref().is_some_and(|location| {
+        location
+            .file
+            .canonicalize()
+            .is_ok_and(|path| path == canonical_file)
+    })
+}
+
+pub fn rule_is_selected(rule_id: &str, rules: &[String]) -> bool {
+    rules.is_empty() || rules.iter().any(|rule| rule.eq_ignore_ascii_case(rule_id))
+}
+
+fn generate_file_patch(file_path: PathBuf, findings: &[&Finding]) -> Option<FilePatch> {
+    if findings.is_empty() || !file_path.is_file() {
+        return None;
+    }
+    let content = std::fs::read_to_string(&file_path).ok()?;
+    let mut current_content = content.clone();
+    let mut applied_fixes = Vec::new();
+
+    if findings.iter().any(|f| f.rule_id == "SHIELD-016") {
+        if let Some(patched) = deserializer::fix_unsafe_deserializers(&current_content, &file_path)
+        {
+            current_content = patched.content;
+            applied_fixes.extend(patched.fixes);
+        }
+    }
+
+    if findings.iter().any(|f| f.rule_id == "SHIELD-009") {
+        if let Some(patched) = dependencies::fix_unpinned_dependencies(&current_content, &file_path)
+        {
+            current_content = patched.content;
+            applied_fixes.extend(patched.fixes);
+        }
+    }
+
+    (current_content != content).then_some(FilePatch {
+        file_path,
+        original_content: content,
+        modified_content: current_content,
+        applied_fixes,
+    })
+}
+
+/// Helper struct returned by individual fixer modules.
+#[derive(Debug, Clone)]
+pub struct FixOutput {
+    pub content: String,
+    pub fixes: Vec<AppliedFix>,
+}
+
+/// Isolate a specific source line, excluding its line ending.
+fn source_line(content: &str, line_number: usize) -> Option<(usize, &str)> {
+    let preceding_lines = line_number.checked_sub(1)?;
+    let offset = content
+        .split_inclusive('\n')
+        .take(preceding_lines)
+        .map(str::len)
+        .sum();
+    Some((offset, content[offset..].lines().next()?))
+}
+
+fn replace_source_line(content: &str, offset: usize, line: &str, replacement: &str) -> String {
+    let mut updated = content.to_owned();
+    updated.replace_range(offset..offset + line.len(), replacement);
+    updated
+}
+
+/// Simple line-based unified diff generator.
+pub fn generate_unified_diff(file_path: &Path, original: &str, modified: &str) -> String {
+    let orig_lines: Vec<&str> = original.lines().collect();
+    let mod_lines: Vec<&str> = modified.lines().collect();
+
+    let mut diff = String::new();
+    diff.push_str(&format!("--- a/{}\n", file_path.display()));
+    diff.push_str(&format!("+++ b/{}\n", file_path.display()));
+
+    let mut i = 0;
+    let mut j = 0;
+
+    while i < orig_lines.len() || j < mod_lines.len() {
+        if i < orig_lines.len() && j < mod_lines.len() && orig_lines[i] == mod_lines[j] {
+            i += 1;
+            j += 1;
+            continue;
+        }
+
+        let start_i = i;
+        let start_j = j;
+
+        // Collect changed lines
+        let mut orig_chunk = Vec::new();
+        let mut mod_chunk = Vec::new();
+
+        while i < orig_lines.len() && (j >= mod_lines.len() || orig_lines[i] != mod_lines[j]) {
+            orig_chunk.push(orig_lines[i]);
+            i += 1;
+            if i >= orig_lines.len() || j >= mod_lines.len() || orig_lines[i] == mod_lines[j] {
+                break;
+            }
+        }
+
+        while j < mod_lines.len() && (i >= orig_lines.len() || orig_lines[i] != mod_lines[j]) {
+            mod_chunk.push(mod_lines[j]);
+            j += 1;
+            if i < orig_lines.len() && j < mod_lines.len() && orig_lines[i] == mod_lines[j] {
+                break;
+            }
+        }
+
+        diff.push_str(&format!(
+            "@@ -{},{} +{},{} @@\n",
+            start_i + 1,
+            orig_chunk.len(),
+            start_j + 1,
+            mod_chunk.len()
+        ));
+
+        for line in orig_chunk {
+            diff.push_str(&format!("-{line}\n"));
+        }
+        for line in mod_chunk {
+            diff.push_str(&format!("+{line}\n"));
+        }
+    }
+
+    diff
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+
+    #[test]
+    fn test_write_to_disk_atomic() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let file_path = temp_dir.path().join("test_atomic.txt");
+
+        std::fs::write(&file_path, "original").unwrap();
+
+        let patch = FilePatch {
+            file_path: file_path.clone(),
+            original_content: "original".into(),
+            modified_content: "modified".into(),
+            applied_fixes: vec![],
+        };
+
+        patch.write_to_disk().unwrap();
+
+        let mut content = String::new();
+        std::fs::File::open(&file_path)
+            .unwrap()
+            .read_to_string(&mut content)
+            .unwrap();
+        assert_eq!(content, "modified");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_write_to_disk_preserves_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let file_path = temp_dir.path().join("test_perms.txt");
+
+        std::fs::write(&file_path, "original").unwrap();
+        let mut perms = std::fs::metadata(&file_path).unwrap().permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&file_path, perms).unwrap();
+
+        let patch = FilePatch {
+            file_path: file_path.clone(),
+            original_content: "original".into(),
+            modified_content: "modified".into(),
+            applied_fixes: vec![],
+        };
+
+        patch.write_to_disk().unwrap();
+
+        let new_perms = std::fs::metadata(&file_path).unwrap().permissions();
+        assert_eq!(new_perms.mode() & 0o777, 0o755);
+    }
+
+    #[test]
+    fn test_generate_unified_diff() {
+        let orig = "line 1\nline 2\nline 3\n";
+        let modified = "line 1\nline 2 modified\nline 3\n";
+        let diff = generate_unified_diff(Path::new("test.txt"), orig, modified);
+        assert!(diff.contains("--- a/test.txt"));
+        assert!(diff.contains("+++ b/test.txt"));
+        assert!(diff.contains("-line 2"));
+        assert!(diff.contains("+line 2 modified"));
+    }
+}

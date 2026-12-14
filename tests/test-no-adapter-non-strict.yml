@@ -1,0 +1,33 @@
+name: Test no adapter is non-blocking with strict=false
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      FAKE_AGENTSHIELD_MODE: noadapter
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Install fake agentshield
+        run: |
+          cp tests/fixtures/fake-agentshield.sh "$RUNNER_TEMP/fake-agentshield"
+          chmod +x "$RUNNER_TEMP/fake-agentshield"
+      - id: action
+        uses: .
+        with:
+          binary-path: ${{ runner.temp }}/fake-agentshield
+          upload-sarif: 'false'
+          strict: 'false'
+      - name: Assert outputs
+        env:
+          EXIT_CODE: ${{ steps.action.outputs.exit-code }}
+          OUTCOME: ${{ steps.action.outputs.scan-outcome }}
+          COUNT: ${{ steps.action.outputs.finding-count }}
+          SARIF: ${{ steps.action.outputs.sarif-file }}
+        run: |
+          echo "exit-code=$EXIT_CODE outcome=$OUTCOME count=$COUNT sarif=$SARIF"
+          [ "$EXIT_CODE" = "2" ] || { echo "FAIL: exit-code"; exit 1; }
+          [ "$OUTCOME" = "no_adapter_allowed" ] || { echo "FAIL: scan-outcome"; exit 1; }
+          [ "$COUNT" = "0" ] || { echo "FAIL: finding-count"; exit 1; }
+          [ -z "$SARIF" ] || { echo "FAIL: sarif-file should be empty"; exit 1; }
+          echo "PASS"

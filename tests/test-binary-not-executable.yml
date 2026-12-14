@@ -1,0 +1,27 @@
+name: Test non-executable binary-path fails
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Create non-executable file
+        run: |
+          echo "not a binary" > "$RUNNER_TEMP/not-exec"
+          chmod 0644 "$RUNNER_TEMP/not-exec"
+      - id: action
+        uses: .
+        continue-on-error: true
+        with:
+          binary-path: ${{ runner.temp }}/not-exec
+          upload-sarif: 'false'
+      - name: Assert failure
+        env:
+          STEP_OUTCOME: ${{ steps.action.outcome }}
+          EXIT_CODE: ${{ steps.action.outputs.exit-code }}
+        run: |
+          echo "step=$STEP_OUTCOME exit-code=$EXIT_CODE"
+          [ "$STEP_OUTCOME" = "failure" ] || { echo "FAIL: action should fail"; exit 1; }
+          [ -z "$EXIT_CODE" ] || { echo "FAIL: scan should not have run"; exit 1; }
+          echo "PASS"
