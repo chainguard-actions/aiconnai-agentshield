@@ -25,7 +25,6 @@ Hardened by [Chainguard](https://www.chainguard.dev) from the upstream action at
 | v1.2.2 | [`v1.2.2`](https://github.com/chainguard-actions/aiconnai-agentshield/tree/v1.2.2) | [`ca389da`](https://github.com/aiconnai/agentshield/commit/ca389da2c900afc3d0e36cb504295467b733e6df) | [`HARDENING.md`](https://github.com/chainguard-actions/aiconnai-agentshield/blob/v1.2.2/HARDENING.md) |
 | v1.2.3 | [`v1.2.3`](https://github.com/chainguard-actions/aiconnai-agentshield/tree/v1.2.3) | [`67bd8b7`](https://github.com/aiconnai/agentshield/commit/67bd8b774c9516526260a476dcca0e88b2b7f8ba) | [`HARDENING.md`](https://github.com/chainguard-actions/aiconnai-agentshield/blob/v1.2.3/HARDENING.md) |
 | v1.2.4 | [`v1.2.4`](https://github.com/chainguard-actions/aiconnai-agentshield/tree/v1.2.4) | [`f1b9f6d`](https://github.com/aiconnai/agentshield/commit/f1b9f6d71dbfa5b934bedcf6315b32b0f2d6485e) | [`HARDENING.md`](https://github.com/chainguard-actions/aiconnai-agentshield/blob/v1.2.4/HARDENING.md) |
-| v1.2.4-r0 | [`v1.2.4-r0`](https://github.com/chainguard-actions/aiconnai-agentshield/tree/v1.2.4-r0) | [`f1b9f6d`](https://github.com/aiconnai/agentshield/commit/f1b9f6d71dbfa5b934bedcf6315b32b0f2d6485e) | — |
 
 ## Privacy
 
